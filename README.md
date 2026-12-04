@@ -39,13 +39,14 @@ Data Collector) e consultas idempotentes separadas de escritas.
 | SIM-06 | Backend REST em C: consulta ao InterSCity e API | Concluída | [SIM-06](docs/sim-06-backend.md), [Backend](backend/README.md) |
 | SIM-08 | Tolerância a falhas no Gateway: reconexão MQTT, deduplicação e consulta antes do reenvio | Concluída | [SIM-08](docs/sim-08-tolerancia-falhas.md) |
 | SIM-09 | Fila durável SQLite e worker HTTP com reconciliação | Concluída | [Fila durável](docs/sim-09-fila-duravel.md), [Validação final](docs/sim-09-validacao-final.md) |
-| SIM-07 | Dashboard web: visão ao vivo, alertas e histórico | Implementação inicial; testado com API falsa | [SIM-07](docs/sim-07-dashboard.md) |
-| — | InterSCity falso para demonstração e testes de carga (sem escrever na UFMA) | Implementação inicial; Compose pendente de validação | [InterSCity falso](docs/interscity-falso.md) |
-| — | Escalabilidade | Pendente | — |
-| SIM-10.1 | Mosquitto e IoT Gateway em Compose com SQLite persistente | Implementação inicial | [Containerização](docs/sim-10-containerizacao.md) |
-| SIM-10.2 | Dataset Replayer e Backend REST no Compose | Implementação inicial | [Containerização](docs/sim-10-containerizacao.md) |
+| SIM-07 | Dashboard web: visão ao vivo, alertas e histórico | Validado na EC2 com falso e consultas a dados reais | [SIM-07](docs/sim-07-dashboard.md), [AWS](docs/sim-13-implantacao-ec2.md) |
+| — | InterSCity falso para demonstração e testes de carga (sem escrever na UFMA) | Validado localmente e na EC2 | [InterSCity falso](docs/interscity-falso.md), [AWS](docs/sim-13-implantacao-ec2.md) |
+| SIM-12 | Carga e capacidade do pipeline | Concluída; três cenários locais, sem extrapolar para AWS/UFMA | [Escalabilidade](docs/sim-12-escalabilidade.md) |
+| SIM-10.1 | Mosquitto e IoT Gateway em Compose com SQLite persistente | Validada | [Containerização](docs/sim-10-containerizacao.md) |
+| SIM-10.2 | Dataset Replayer e Backend REST no Compose | Validada | [Containerização](docs/sim-10-containerizacao.md) |
+| SIM-10.3 | Validação integrada e recuperação no Compose | Concluída no ambiente local | [Validação integrada](docs/sim-10.3-validacao-integrada.md) |
 | SIM-11 | Vibração (`vibration_rms`) e rotação (`rpm`) em todo o pipeline | Concluída; capabilities 50 e 51 criadas na UFMA | [SIM-11](docs/sim-11-vibracao-rpm.md) |
-| — | Implantação em nuvem | Pendente | — |
+| SIM-13 | Implantação AWS EC2 | Validada com falso, Stop/Start e consultas reais; publicação controlada real B–D sem confirmação | [Implantação EC2](docs/sim-13-implantacao-ec2.md) |
 
 ## Estrutura do repositório
 
@@ -176,3 +177,29 @@ leitura e `MQTT_HOST=mosquitto`, porta interna 1883. Padrões: dez registros por
 máquina e intervalo de 1000 ms. Não há reinício automático do Replayer.
 `depends_on: service_started` não comprova SUBACK: a conferência da prontidão
 antes da publicação é necessária, pois a sessão MQTT é limpa.
+
+## Implantação AWS EC2 — SIM-13
+
+Implantação manual em Ubuntu 24.04 x86_64, EC2 t3.small e EBS persistente,
+usando a base `c953b9329e8999431c06ee999d726e05fc1d74d9`.
+O [relatório da SIM-13](docs/sim-13-implantacao-ec2.md) consolida os resultados
+informados pela equipe: pipeline falso, deduplicação, recuperação de 30
+pendências e preservação de 355 medições após Stop/Start. A integração real
+confirmou consultas e dashboard; o Bloco A da publicação controlada foi
+concluído, mas não há confirmação de execução dos blocos B, C e D.
+
+O Backend fica no loopback da EC2; acessar pelo túnel SSH:
+
+```bash
+ssh -i ~/.ssh/chave.pem -N -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:18080:127.0.0.1:8080 ubuntu@IP_PUBLICO_EC2
+```
+
+Abrir `http://localhost:18080`. Para operar a validação falsa, usar
+`scripts/fake-stack.sh stats` e `scripts/fake-stack.sh logs` na EC2.
+Esse script fixa `smart-industry-fake`; não seleciona o ambiente real ou o de
+demonstração. Procedimentos e funções específicas estão no relatório.
+Falso e real usam Backend na porta 8080 e precisam alternar; demonstração usa
+8081, com túnel local 18081. Manter redes/volumes separados e nunca trocar o
+destino de um Gateway com pendências. A publicação real continua sujeita a
+autorização e verificação do Collector.
